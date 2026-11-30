@@ -1,0 +1,201 @@
+
+== Starting the OffCKB devnet
+# OffCKB devnet RPC at http://127.0.0.1:8114, tip block 2008
+
+== 1. Build the Script into CKB-VM bytecode
+$ cd docs-examples/examples/dApp/simple-lock && pnpm build
+$ node scripts/build-all.js
+Building 1 contract(s): hash-lock
+
+📦 Building contract: hash-lock
+Building hash-lock from contracts/hash-lock/src/index.ts...
+  📦 Bundling with esbuild...
+  🔧 Compiling to bytecode...
+  ✅ Contract 'hash-lock' built successfully!
+     📄 JavaScript: dist/hash-lock.js
+     🔗 Bytecode: dist/hash-lock.bc
+✅ Successfully built: hash-lock
+
+🎉 All contracts built successfully!
+
+== 2. Run the Script once without a chain (mock transactions in ckb-debugger)
+$ pnpm test -- hash-lock.mock.test.ts --runInBand
+    ║ Run result: 0
+    ║ All cycles: 13086867(12.5M)
+    ✓ should execute successfully (119 ms)
+    ✓ should reject an incorrect preimage with exit code 11 (91 ms)
+Tests:       2 passed, 2 total
+# full output in week4-mock-test.log
+
+== 3. Deploy the Script to the devnet
+$ pnpm run deploy -- --network devnet
+# offckb asks 'Are you sure you want to deploy these contracts?': press Enter for yes
+$ node scripts/build-all.js && node scripts/deploy.js -- --network devnet
+Building 1 contract(s): hash-lock
+
+📦 Building contract: hash-lock
+Building hash-lock from contracts/hash-lock/src/index.ts...
+  📦 Bundling with esbuild...
+  🔧 Compiling to bytecode...
+  ✅ Contract 'hash-lock' built successfully!
+     📄 JavaScript: dist/hash-lock.js
+     🔗 Bytecode: dist/hash-lock.bc
+✅ Successfully built: hash-lock
+
+🎉 All contracts built successfully!
+🚀 Deploying contracts...
+   📁 Target: dist
+   📄 Output: deployment
+   🌐 Network: devnet
+
+💻 Running: offckb deploy --network devnet --target dist --output deployment
+
+🚀 Preparing to deploy 1 contract(s):
+   📄 hash-lock.bc
+
+   📁 Deployment artifacts will be saved to: /home/son/Projects/ckbuilders/docs-examples/examples/dApp/simple-lock/deployment
+   🌐 Network: devnet
+   🔑 Using default private key
+   🔄 Type ID: disabled (immutable)
+? Are you sure you want to deploy these contracts? (Y/n)? Are you sure you want to deploy these contracts? (Y/n) Y✔ Are you sure you want to deploy these contracts? Yes
+contract hash-lock.bc deployed, tx hash: 0x6a39112e14369f76026b14f6cbe7de7f53890740efc7a5181910be8a6d464d8d
+wait for tx confirmed on-chain...
+tx committed.
+
+📦 Saving deployment artifacts for 1 contract(s)...
+- 📄 Saving artifacts for hash-lock.bc...
+- hash-lock.bc deployment.toml file /home/son/Projects/ckbuilders/docs-examples/examples/dApp/simple-lock/deployment/devnet/hash-lock.bc/deployment.toml generated successfully.
+- Migration json file /home/son/Projects/ckbuilders/docs-examples/examples/dApp/simple-lock/deployment/devnet/hash-lock.bc/migrations/2026-11-30-004148.json generated successfully.
+- ✅ Successfully saved artifacts for hash-lock.bc
+- 📄 Script info file generated: /home/son/Projects/ckbuilders/docs-examples/examples/dApp/simple-lock/deployment/scripts.json
+
+🎉 All deployment artifacts saved successfully!
+File /tmp/simple-lock-system-scripts-gliJqX/system-scripts.json generated successfully.
+
+🎉 Deployment completed successfully!
+📁 Deployment artifacts saved to: deployment/
+🔄 Contract deployment synchronized: frontend/deployment/scripts.json
+🔄 System scripts synchronized: frontend/deployment/system-scripts.json
+📍 Contract OutPoint: 0x6a39112e14369f76026b14f6cbe7de7f53890740efc7a5181910be8a6d464d8d:0
+📍 ckb-js-vm OutPoint: 0x1bb87da347a776a927ab6593e1e10304ca195f8e24279f039008d5e3115b1bf7:15
+
+💡 Next steps:
+   - Restart the frontend so it loads the synchronized artifact
+   - Confirm both dependency OutPoints are reported as ready
+
+== 4. Start the frontend
+$ cd frontend && pnpm dev
+   - Local:        http://localhost:3000
+ ✓ Ready in 1086ms
+
+== 5. Your turn, in the browser
+1. Open http://localhost:3000. Deployment health should say READY.
+2. Under '01 · Build the lock', replace 'Hello World' with your own preimage, any word or
+   sentence. Remember it: you will reveal it in step 7.
+3. Under '02 · Deposit', copy the whole Hash-lock address (it starts with ckt1).
+Paste the hash-lock address here and press Enter: 
+== 6. Deposit 300 CKB into your hash lock
+$ offckb deposit --network devnet <your hash-lock address> 300
+tx hash:  0x7e884cd144d4d7f256c3420cac197f2bb4002435e91313b119af20f08085bc2e
+# waiting for the deposit to commit: committed in block 2029
+
+== 7. Your turn again, in the browser
+1. Click 'Refresh committed balance'. Total live capacity should show 300 CKB.
+2. Under '03 · Reveal and transfer', keep the receiver (devnet account 1) and 99 CKB.
+   In 'Preimage to reveal', type something WRONG, then click Transfer CKB.
+   The page should say the preimage does not match (error 11).
+   Take screenshot 1 now (PrtSc): the error message, with the status 'failed'.
+3. Type your real preimage in 'Preimage to reveal' and click Transfer CKB.
+   Wait until the status says 'committed' and a transaction hash shows.
+   Take screenshot 2: the status, the transaction hash and Total live capacity.
+Press Enter here when the transfer shows committed... # looking for transactions committed after block 2008
+
+== Transaction 1 of 3, broken down
+tx hash  : 0x6a39112e14369f76026b14f6cbe7de7f53890740efc7a5181910be8a6d464d8d
+$ rpc get_transaction '["0x6a39112e..."]'
+status   : committed in block 2012
+cycles   : 1660330
+
+CELL DEPS (code the scripts load)
+  dep 0 : secp256k1 sighash lock (dep group), dep_group 0x4d804f14...:0
+
+INPUTS (cells this tx consumed)
+  in  0 : 41942891.99941683 CKB, owner account 19 (offckb's default deployer), plain CKB, out_point 0xcd733a78...:1, now spent
+
+OUTPUTS (cells this tx created)
+  out 0 : 27871 CKB, owner account 19 (offckb's default deployer), hash-lock.bc bytecode, 27810 bytes, needs at least 27871 CKB, now live
+           code     : blake2b(data) = 0xcd262cb3...3519, the code hash every hash-lock address puts in its args
+  out 1 : 41915020.99913409 CKB, owner account 19 (offckb's default deployer), plain CKB, needs at least 61 CKB, now live
+
+WITNESSES
+  wit 0 : 85 bytes, WitnessArgs.lock 65 bytes, the secp256k1 signature
+fee      : 41942891.99941683 - 41942891.99913409 = 28274 shannons (0.00028274 CKB)
+tx size  : 28270 bytes serialized, plus 4 bytes for its offset in the block = 28274 bytes
+fee rate : 1000 shannons per 1000 bytes
+
+== Transaction 2 of 3, broken down
+tx hash  : 0x7e884cd144d4d7f256c3420cac197f2bb4002435e91313b119af20f08085bc2e
+$ rpc get_transaction '["0x7e884cd1..."]'
+status   : committed in block 2029
+cycles   : 1651512
+
+CELL DEPS (code the scripts load)
+  dep 0 : secp256k1 sighash lock (dep group), dep_group 0x4d804f14...:0
+
+INPUTS (cells this tx consumed)
+  in  0 : 2252.62286002 CKB, owner the devnet miner, plain CKB, out_point 0xa8aa8090...:0, now spent
+
+OUTPUTS (cells this tx created)
+  out 0 : 300 CKB, owner hash lock 0x313474f1...451f, plain CKB, needs at least 108 CKB, now spent
+           lock     : ckb-js-vm 0xac4db0d0...cb46 (type), args 67 bytes =
+                      0000 (ckb-js-vm flags) + 0xcd262cb3...3519 (the hash-lock.bc you deployed) + 04 (data2) + 0x313474f1...451f (preimage hash)
+  out 1 : 1952.62285491 CKB, owner the devnet miner, plain CKB, needs at least 61 CKB, now live
+
+WITNESSES
+  wit 0 : 85 bytes, WitnessArgs.lock 65 bytes, the secp256k1 signature
+
+scripts  : no input uses the hash lock, so hash-lock.bc did not run. Locks run only on the cells a tx spends: the 1651512 cycles are the sender's secp256k1 lock
+fee      : 2252.62286002 - 2252.62285491 = 511 shannons (0.00000511 CKB)
+tx size  : 507 bytes serialized, plus 4 bytes for its offset in the block = 511 bytes
+fee rate : 1000 shannons per 1000 bytes
+
+== Transaction 3 of 3, broken down
+tx hash  : 0x93dbc52fd3a33285345b3c88c80d764d7508c5a4c2c140381087ccabf675adbc
+$ rpc get_transaction '["0x93dbc52f..."]'
+status   : committed in block 2105
+cycles   : 13084071
+
+CELL DEPS (code the scripts load)
+  dep 0 : hash-lock.bc bytecode, code 0x6a39112e...:0
+  dep 1 : ckb-js-vm interpreter, code 0x1bb87da3...:15
+
+INPUTS (cells this tx consumed)
+  in  0 : 300 CKB, owner hash lock 0x313474f1...451f, plain CKB, out_point 0x7e884cd1...:0, now spent
+
+OUTPUTS (cells this tx created)
+  out 0 : 99 CKB, owner account 1, plain CKB, needs at least 61 CKB, now live
+  out 1 : 200.99999508 CKB, owner hash lock 0x313474f1...451f, plain CKB, needs at least 108 CKB, now live
+           lock     : ckb-js-vm 0xac4db0d0...cb46 (type), args 67 bytes =
+                      0000 (ckb-js-vm flags) + 0xcd262cb3...3519 (the hash-lock.bc you deployed) + 04 (data2) + 0x313474f1...451f (preimage hash)
+
+WITNESSES
+  wit 0 : 29 bytes, WitnessArgs.lock 9 bytes, the preimage
+  input 0's witness holds the preimage "Hello CKB" (0x48656c6c6f20434b42), no signature.
+  blake2b(preimage) = 0x313474f1...451f, which matches the preimage hash in the lock args.
+
+scripts  : an input uses the hash lock, so ckb-js-vm ran hash-lock.bc: 13084071 cycles in all
+fee      : 300 - 299.99999508 = 492 shannons (0.00000492 CKB)
+tx size  : 488 bytes serialized, plus 4 bytes for its offset in the block = 492 bytes
+fee rate : 1000 shannons per 1000 bytes
+
+== 8. Replay your transfer in ckb-debugger
+$ offckb debug --tx-hash 0x93dbc52fd3a33285345b3c88c80d764d7508c5a4c2c140381087ccabf675adbc
+=== Input[0].Lock ===
+
+Script log: [DEBUG] hash-lock script loaded: "0x78000000100000003000000031000000ac4db0d0c028ba0d73dec9ee5e6a3c0c98fcdfca895402a3285d680e964dcb4601430000000000cd262cb39d9e83f63e5415a56a23982fb6ae79b993e3cf371c12fad71dd2351904313474f1c9e4c49cb6ba734365967b9bcef181777aab517a249f0bbb1199451f"
+Run result: 0
+All cycles: 13084071(12.5M)
+
+Week 4 lock lab run on 2026-11-30 09:19 +07
+# frontend stopped
+# devnet stopped

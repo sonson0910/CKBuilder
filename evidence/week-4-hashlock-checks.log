@@ -1,0 +1,24 @@
+hash lock   : ckb-js-vm 0xac4db0d0..., args = 0000 + hash-lock.bc code hash + hash type + 313474f1...
+preimage    : "Hello CKB" (0x48656c6c6f20434b42), read from witnesses[0] of 0x93dbc52f...
+its hash    : matches the last 32 bytes of the args
+change cell : 200.99999508 CKB at 0x93dbc52f...:1, still live
+
+case 1 : a stranger (account 2) takes the whole change cell, using the preimage read from the chain
+  expect : accepted
+  node   : accepted (as expected), 13084071 cycles
+
+case 2 : the same spend with a wrong preimage
+  expect : rejected
+  node   : rejected (as expected), Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code 11 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/ac4db0d0c028ba0d73dec9ee5e6a3c0c98fcdfca895402a3285d680e
+
+case 3 : send all but 50 CKB to account 2 and keep 50 CKB as change in the hash lock
+  rule   : a hash-lock cell occupies 8 (capacity) + 32 (code hash) + 1 (hash type) + 67 (args) = 108 bytes, so it needs 108 CKB
+  expect : rejected
+  node   : rejected (as expected), Client request error TransactionFailedToVerify: Verification failed Transaction(InsufficientCellCapacity(Outputs[1]): expected occupied capacity (0x283baec00) <= capacity (0x12a05f200))
+
+case 4 : account 2 sends 200 CKB to a lock whose code no cell on the chain holds
+  rule   : a lock script runs only when its cell is spent, so the node never looks for this code; the CKB could never be spent
+  expect : accepted
+  node   : accepted (as expected), 1641941 cycles
+
+4 of 4 cases behaved as expected. Nothing was sent to the chain.

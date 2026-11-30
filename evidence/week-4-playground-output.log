@@ -1,0 +1,20 @@
+CCC Playground, https://live.ckbccc.com, TESTNET, "Use example wallet" (read-only), 2026-11-30 00:52 +07
+
+Run 1: the default example
+  render 1: inputs 0 CKB, outputs 100 CKB (no inputs yet)
+  render 2: completeInputsByCapacity -> 2 inputs of 61 CKB = 122 CKB, outputs 100 CKB
+  render 3: completeFeeBy(signer, 1000) -> 3 inputs = 183 CKB, outputs 100 + 82.99999448 CKB change,
+            fee 0.00000552 CKB at 1000 shannons/KB
+
+Run 2: week4-playground-hash-lock.ts with preimage "Hello CKB"
+  preimage hash: 0x313474f1c9e4c49cb6ba734365967b9bcef181777aab517a249f0bbb1199451f
+                 (the same hash the devnet dApp showed, and the last 32 bytes of the devnet lock args)
+  hash-lock address on Testnet:
+    ckt1qqlfk6l2mynmaa30edt0p3ulf773kuulxtwjy2l2cyxngmefrzldwqgqqrxjvt9nnk0g8a372s26263rnqhmdtnehxf78nehrsf044ca6g63jpp3x360rj0ycjwtdwnngdjev7umemcczam64dgh5fylpwa3rx29rut9k2lx
+  devnet address of the same preimage (dApp):
+    ckt1qzkymvxscq5t5rtnmmy7uhn28sxf3lxle2y4gq4r9pwksr5kfh95vqgqqrxjvt9nnk0g8a372s26263rnqhmdtnehxf78nehrsf044ca6g63jpp3x360rj0ycjwtdwnngdjev7umemcczam64dgh5fylpwa3rx29ru9zsns7
+    (same args; the start differs because ckb-js-vm has a different code hash on each network)
+  minimum capacity: 108 CKB (CCC filled it in; no capacity was given)
+  render 1: inputs 0 CKB, outputs 108 CKB
+  render 2: 3 inputs of 61 CKB = 183 CKB, outputs 108 + 74.99999401 CKB change,
+            fee 0.00000599 CKB at 1000 shannons/KB
