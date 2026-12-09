@@ -1,0 +1,239 @@
+
+== 0. Toolchain
+rustc 1.99.1 (58cf8f9c3 2026-10-13)
+riscv64imac-unknown-none-elf
+Ubuntu clang version 21.1.8 (6ubuntu1)
+cargo generate-generate 0.26.0
+ckb-debugger 1.1.1
+
+== 1. Generate a Script workspace from ckb-script-templates
+$ cargo generate gh:cryptape/ckb-script-templates workspace --name sudt-script --silent
+⚠️   Favorite `gh:cryptape/ckb-script-templates` not found in config, using it as a git repository: https://github.com/cryptape/ckb-script-templates.git
+🔸   Destination: ~/P/c/week5/sudt-script
+🔸   project-name: sudt-script
+
+🔸   Moving generated files into: ~/P/c/week5/sudt-script
+🔸   Formatting the generated files
+🔸   Initializing a fresh Git repository
+✨   Done! New project created ~/P/c/week5/sudt-script
+# files in the new workspace:
+./AGENTS.md
+./Cargo.toml
+./.gitignore
+./Makefile
+./README.md
+./scripts/find_clang
+./scripts/reproducible_build_docker
+./tests/Cargo.toml
+./tests/src/lib.rs
+./tests/src/tests.rs
+
+== 2. Hello World (Rust Quick Start)
+$ make generate CRATE=hello-world
+🔸   Destination: ~/P/c/w/s/contracts/hello-world
+🔸   project-name: hello-world
+
+🔸   Moving generated files into: ~/P/c/w/s/contracts/hello-world
+🔸   Project added as member to workspace `/home/son/Projects/ckbuilders/week5/sudt-script/Cargo.toml`
+🔸   Formatting the generated files
+✨   Done! New project created ~/P/c/w/s/contracts/hello-world
+# add one line to program_entry in contracts/hello-world/src/main.rs:
+18:pub fn program_entry() -> i8 {
+19-    ckb_std::debug!("Hello World!");
+20-    ckb_std::debug!("This is a sample contract!");
+21-
+$ make build
+Cleaning build/release directory...
+mkdir -p build/release
+make[1]: Entering directory '/home/son/Projects/ckbuilders/week5/sudt-script/contracts/hello-world'
+RUSTFLAGS="-C target-feature=+zba,+zbb,+zbc,+zbs -C passes=lower-atomic -C debug-assertions" TARGET_CC="clang" TARGET_AR="llvm-ar" \
+	cargo build --target=riscv64imac-unknown-none-elf --release 
+    Updating crates.io index
+     Locking 209 packages to highest compatible versions
+      Adding generic-array v0.14.7 (available: v0.14.9)
+      Adding goblin v0.4.0 (available: v0.4.3)
+ Downloading crates ...
+  Downloaded find-msvc-tools v0.1.17
+  Downloaded cc v1.13.0
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling proc-macro2-diagnostics v0.11.0
+   Compiling heck v0.5.0
+   Compiling find-msvc-tools v0.1.17
+   Compiling shlex v2.0.1
+   Compiling cfg-if v1.0.5
+   Compiling blake2b-ref v0.3.1
+   Compiling bytes v1.12.2
+   Compiling seq-macro v0.3.6
+   Compiling gcd v2.3.0
+   Compiling buddy-alloc v0.6.0
+   Compiling cc v1.13.0
+   Compiling ckb-hash v1.1.1
+   Compiling molecule v0.9.2
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling ckb-std v1.1.0
+   Compiling strum_macros v0.27.2
+   Compiling int-enum v1.3.0
+   Compiling strum v0.27.2
+   Compiling ckb-gen-types v1.1.2
+   Compiling hello-world v0.1.0 (/home/son/Projects/ckbuilders/week5/sudt-script/contracts/hello-world)
+    Finished `release` profile [optimized + debuginfo] target(s) in 17.01s
+Copying binary hello-world to build directory
+make[1]: Leaving directory '/home/son/Projects/ckbuilders/week5/sudt-script/contracts/hello-world'
+total 19568
+-rwxrwxr-x 1 son son    21648 Dec 10 00:29 hello-world
+-rwxrwxr-x 1 son son 20009232 Dec 10 00:29 hello-world.debug
+$ ckb-debugger --bin build/release/hello-world
+Script log: Hello World!
+Script log: This is a sample contract!
+Run result: 0
+All cycles: 8542(8.3K)
+[contract debug] Hello World!
+[contract debug] This is a sample contract!
+consume cycles: 8542
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== 3. Simple UDT script
+$ make generate CRATE=sudt
+🔸   Destination: ~/P/c/w/s/contracts/sudt
+🔸   project-name: sudt
+
+🔸   Moving generated files into: ~/P/c/w/s/contracts/sudt
+🔸   Project added as member to workspace `/home/son/Projects/ckbuilders/week5/sudt-script/Cargo.toml`
+🔸   Formatting the generated files
+✨   Done! New project created ~/P/c/w/s/contracts/sudt
+# replace the generated main.rs with the tutorial's sUDT script
+$ cp /home/son/Projects/ckbuilders/docs-examples/examples/ckb-rust-script/contracts/sudt/src/main.rs contracts/sudt/src/main.rs
+--- contracts/sudt/src/main.rs	2026-12-10 00:30:12.809288384 +0700
++++ /home/son/Projects/ckbuilders/docs-examples/examples/ckb-rust-script/contracts/sudt/src/main.rs	2026-12-03 20:24:43.340065865 +0700
+@@ -15,8 +15,134 @@
+ // and the buddy-alloc alloc implementation.
+ ckb_std::default_alloc!(16384, 1258306, 64);
+ 
++// Import from `core` instead of from `std` since we are in no-std mode
++use core::result::Result;
++
++// Import heap related library from `alloc`
++// https://doc.rust-lang.org/alloc/index.html
++use alloc::vec::Vec;
++
++// Import CKB syscalls and structures
++// https://docs.rs/ckb-std/
++use ckb_std::{
++    ckb_constants::Source,
++    ckb_types::{bytes::Bytes, prelude::*},
++    error::SysError,
++    high_level::{load_cell_data, load_cell_lock_hash, load_script, QueryIter},
++};
++
++// spec https://github.com/nervosnetwork/rfcs/blob/master/rfcs/0025-simple-udt/0025-simple-udt.md#sudt-cell
++const UDT_AMOUNT_LEN: usize = 16;
++
+ pub fn program_entry() -> i8 {
+-    ckb_std::debug!("This is a sample contract!");
++    ckb_std::debug!("This is a sample UDT contract!");
++
++    let script = load_script().unwrap();
++    let args: Bytes = script.args().unpack();
++    ckb_std::debug!("script args is {:?}", args);
++
++    // return success if owner mode is true
++    if check_owner_mode(&args) {
++        return 0;
++    }
++
++    let inputs_amount: u128 = match collect_inputs_amount() {
++        Ok(amount) => amount,
++        Err(err) => return err as i8,
++    };
++    let outputs_amount = match collect_outputs_amount() {
++        Ok(amount) => amount,
++        Err(err) => return err as i8,
++    };
++
++    if inputs_amount < outputs_amount {
++        return Error::InvalidAmount as i8;
++    }
+ 
+     0
+ }
++
++fn check_owner_mode(args: &Bytes) -> bool {
++    // Check if any input cell uses owner lock of the UDT
++    QueryIter::new(load_cell_lock_hash, Source::Input).any(|lock_hash| args[..] == lock_hash[..])
++}
++
++fn collect_inputs_amount() -> Result<u128, Error> {
+# add the tutorial's tests (test_sudt.rs) and the week 5 checks (test_sudt_checks.rs)
+# the tutorial's tests were written for ckb-testtool 0.15; this template uses ckb-testtool = "1.1",
+# whose builders take plain numbers, so .capacity(1000u64.pack()) becomes .capacity(1000u64)
+$ sed -i 's/\.capacity(\([0-9]*\)u64\.pack())/.capacity(\1u64)/' tests/src/test_sudt.rs
+$ make build
+Cleaning build/release directory...
+mkdir -p build/release
+make[1]: Entering directory '/home/son/Projects/ckbuilders/week5/sudt-script/contracts/hello-world'
+RUSTFLAGS="-C target-feature=+zba,+zbb,+zbc,+zbs -C passes=lower-atomic -C debug-assertions" TARGET_CC="clang" TARGET_AR="llvm-ar" \
+	cargo build --target=riscv64imac-unknown-none-elf --release 
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.02s
+Copying binary hello-world to build directory
+make[1]: Leaving directory '/home/son/Projects/ckbuilders/week5/sudt-script/contracts/hello-world'
+make[1]: Entering directory '/home/son/Projects/ckbuilders/week5/sudt-script/contracts/sudt'
+RUSTFLAGS="-C target-feature=+zba,+zbb,+zbc,+zbs -C passes=lower-atomic -C debug-assertions" TARGET_CC="clang" TARGET_AR="llvm-ar" \
+	cargo build --target=riscv64imac-unknown-none-elf --release 
+   Compiling sudt v0.1.0 (/home/son/Projects/ckbuilders/week5/sudt-script/contracts/sudt)
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.21s
+Copying binary sudt to build directory
+make[1]: Leaving directory '/home/son/Projects/ckbuilders/week5/sudt-script/contracts/sudt'
+total 39384
+-rwxrwxr-x 1 son son    21648 Dec 10 00:30 hello-world
+-rwxrwxr-x 1 son son 20009232 Dec 10 00:30 hello-world.debug
+-rwxrwxr-x 1 son son    45504 Dec 10 00:30 sudt
+-rwxrwxr-x 1 son son 20241048 Dec 10 00:30 sudt.debug
+
+== 4. Run the tutorial's sUDT tests
+test test_sudt::test_overissue_sudt ... [contract debug] This is a sample UDT contract!
+test test_sudt::test_owner_mode_sudt ... [contract debug] This is a sample UDT contract!
+consume cycles: 48529
+test test_sudt::test_transfer_sudt ... [contract debug] This is a sample UDT contract!
+consume cycles: 28587
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.02s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== 5. Run the week 5 checks
+test test_sudt_checks::a_holder_can_burn_tokens ... [contract debug] This is a sample UDT contract!
+[week5] holder burns 100 of 400: accepted, 27195 cycles
+test test_sudt_checks::b_data_shorter_than_16_bytes_is_rejected ... [contract debug] This is a sample UDT contract!
+[week5] output data is an 8-byte u64: rejected, Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code 12 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/eb5317f04d22d344a4951dc3ac50a8675185f5cb5023588166b5257f2cd7aa5a.html#12 })
+test test_sudt_checks::c_data_longer_than_16_bytes ... [contract debug] This is a sample UDT contract!
+[contract debug] panicked at contracts/sudt/src/main.rs:103:21:
+[week5] output data is the 16-byte amount plus a 4-byte memo: rejected, Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code -1 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/98823bcbfeb89b7c74f1df31b9d0d297bf912360c5d6568a2a7d6247458a4503.html#-1 })
+test test_sudt_checks::d_two_tokens_are_counted_separately ... [contract debug] This is a sample UDT contract!
+[week5] A 100 -> 150 and B 100 -> 50 (200 in, 200 out): rejected, Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code 13 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/ff09e25df36b552d05967b9314e387b61bd5f6446294e69d02cb72ff49f1506b.html#13 })
+test test_sudt_checks::e_output_sum_overflow_is_rejected ... [contract debug] This is a sample UDT contract!
+[contract debug] panicked at /home/son/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/iter/traits/accum.rs:206:1:
+[week5] 1 token in, u128::MAX and 2 out: rejected, Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code -1 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/a03ad7b29a51c72f3097af1ca437231aa66273f345a11154d3d6b83492f5e239.html#-1 })
+test test_sudt_checks::f_issuer_can_mint ... [contract debug] This is a sample UDT contract!
+[week5] issuer mints 1,000,000 from 0: accepted, 47233 cycles
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.03s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== 6. The same overflow check with overflow-checks turned off
+# The Makefile builds with CUSTOM_RUSTFLAGS = -C debug-assertions, which also turns on overflow checks.
+# Rebuild with overflow checks off, so the u128 sums wrap around instead of panicking.
+$ make build CUSTOM_RUSTFLAGS="-C debug-assertions -C overflow-checks=off"
+$ cargo test -p tests -- test_sudt_checks::e_output_sum_overflow_is_rejected --nocapture
+[week5] 1 token in, u128::MAX and 2 out: accepted, 27983 cycles
+test test_sudt_checks::e_output_sum_overflow_is_rejected ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.01s
+# FAILED above means the script accepted the transaction: 1 token became u128::MAX + 2 tokens.
+# Rebuild with the Makefile defaults and run the check again.
+$ make build
+[week5] 1 token in, u128::MAX and 2 out: rejected, Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code -1 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/4e886145e97b418cc21f6f3a60d127a80fd5ee6479813bbd789e136c95c78531.html#-1 })
+test test_sudt_checks::e_output_sum_overflow_is_rejected ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Week 5 Rust lab run on 2026-12-10 00:30 +07
