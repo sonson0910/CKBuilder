@@ -1,0 +1,47 @@
+
+== 1. Compile the tutorial's TypeScript sUDT script
+$ npm run --silent build:contract -- sudt
+Building sudt from contracts/sudt/src/index.ts...
+  📦 Bundling with esbuild with release settings...
+  🔧 Compiling to bytecode...
+  ✅ Contract 'sudt' built successfully!
+     📄 JavaScript: dist/sudt.js
+     🔗 Bytecode: dist/sudt.bc
+45016 bytes  build/release/sudt-v2
+22163 bytes  ./hello-ckb/dist/sudt.js
+28579 bytes  ./hello-ckb/dist/sudt.bc
+410248 bytes  ./hello-ckb/node_modules/ckb-testtool/src/unittest/defaultScript/ckb-js-vm
+
+== 2. The same transactions in Rust and in ckb-js-vm
+# sudt.bc is QuickJS bytecode, sudt.js is the JavaScript source
+$ cargo test -p tests -- test_week6::compare_scripts
+[week6] sudt        transfer   accepted, 61703 cycles
+[week6] sudt        memo       rejected, error code -1
+[week6] sudt        overissue  rejected, error code 13
+[week6] sudt        overflow   rejected, error code -1
+[week6] sudt-v2     transfer   accepted, 61503 cycles
+[week6] sudt-v2     memo       accepted, 60115 cycles
+[week6] sudt-v2     overissue  rejected, error code 13
+[week6] sudt-v2     overflow   rejected, error code 14
+[week6] js:sudt.bc  transfer   accepted, 13341909 cycles
+[week6] js:sudt.bc  memo       rejected, error code -7
+[week6] js:sudt.bc  overissue  rejected, error code -52
+[week6] js:sudt.bc  overflow   rejected, error code -52
+[week6] js:sudt.js  transfer   accepted, 42206253 cycles
+[week6] js:sudt.js  memo       rejected, error code -7
+[week6] js:sudt.js  overissue  rejected, error code -52
+[week6] js:sudt.js  overflow   rejected, error code -52
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.71s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== 3. What the TypeScript script logs in the memo and overflow cases
+[contract debug] verifying amount: 400 and 400
+[week6] js:sudt.bc  transfer   accepted, 13341867 cycles
+[contract debug] Invalid data length: 20
+[week6] js:sudt.bc  memo       rejected, error code -7
+[contract debug] verifying amount: 400 and 401
+[week6] js:sudt.bc  overissue  rejected, error code -52
+[contract debug] verifying amount: 1 and 340282366920938463463374607431768211457
+[week6] js:sudt.bc  overflow   rejected, error code -52
+
+Week 6 js lab run on 2026-12-13 23:43 +07

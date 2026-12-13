@@ -1,0 +1,67 @@
+
+== Starting the OffCKB devnet
+
+== Type ID on the devnet
+-- 1. Deploy sudt (version 1) in a cell with a Type ID
+SENT     account 4 deploys version 1
+           tx 0xbec2c45f9335254c1135e311cbb42bedc692bdfe254e3ac96b43f3e75ed8d337, 2623319 cycles
+           Type ID args 0x26663a10b6f5b11dce2c4ef242b8b5bf9871af362ceb8a09269472a3c6fdca32
+           type hash    0x7aeecb26ec4464a2cc5eed37762e8c44c6cd72d3e7f9e7569b9fbc11129e5810
+           data hash    0x3e19313e85bc32405f3108212ae3143e1848fddf8fad56abf8328ec49e5fff8c
+
+-- 2. Issue 100 of two tokens to account 5. Both run the same script today
+SENT     account 4 issues token T (hash_type type) and token D (hash_type data2)
+           tx 0x7c0d66190869668bd1cbba26dd414f50e3e30b9811f984517c7c409b16c0fbb4, 1726646 cycles
+DRY RUN  account 5 moves token T with a memo after the amount
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code -1 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/7aeecb26ec4464a2cc5eed37762e8c44c6cd72d3e7f9e7569b9fbc11129e5810.html#-1 })
+DRY RUN  account 5 moves token D with a memo after the amount
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code -1 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/3e19313e85bc32405f3108212ae3143e1848fddf8fad56abf8328ec49e5fff8c.html#-1 })
+
+-- 3. Who can touch the Type ID cell
+DRY RUN  account 6 creates a second cell with the same Type ID
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Outputs[0].Type, cause: ValidationFailure: see error code -3 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/00000000000000000000000000000000000000000000000000545950455f4944.html#-3 })
+DRY RUN  account 6 upgrades the cell with no signature
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code -3 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8.html#-3 })
+DRY RUN  account 6 upgrades the cell with its own signature
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code -31 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8.html#-31 })
+DRY RUN  account 4 splits the cell into two with the same Type ID
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code -2 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/00000000000000000000000000000000000000000000000000545950455f4944.html#-2 })
+DRY RUN  account 4 destroys the cell
+           accepted: 2628664 cycles
+
+-- 4. Upgrade: spend the cell and put version 2 in the new one
+SENT     account 4 upgrades the script to version 2
+           tx 0x1ec0553b9ac817b574f66d7f539f60addcdb21afec958198a010a21efc3f98f8, 2654999 cycles
+           type hash    0x7aeecb26ec4464a2cc5eed37762e8c44c6cd72d3e7f9e7569b9fbc11129e5810 (unchanged)
+           data hash    0x2857f9451aee72d23c1e16ee88d8d1a64a0d82941d8e38de4a627279877fc31e
+
+-- 5. The two tokens after the upgrade
+DRY RUN  account 5 moves token D, using the new code cell
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ScriptNotFound: code_hash: Byte32(0x3e19313e85bc32405f3108212ae3143e1848fddf8fad56abf8328ec49e5fff8c) })
+DRY RUN  account 5 moves token D, using the old code cell
+           rejected: Client request error TransactionFailedToResolve: Resolve failed Unknown(OutPoint(0xbec2c45f9335254c1135e311cbb42bedc692bdfe254e3ac96b43f3e75ed8d33700000000))
+SENT     account 5 moves token T with a memo after the amount
+           tx 0x526d05c4ea77dcf6fed68e6346402967d877d8e6d11507b2126cb698449429b2, 1713776 cycles
+
+-- 6. Anyone can put version 1 back on the chain for token D
+SENT     account 6 deploys the version 1 binary in a plain cell
+           tx 0xe7287b92cff3cd783f834f896fb2f74cb2189de70a2668701dccf51fd1907842, 1657875 cycles
+DRY RUN  account 5 moves token D with a memo, using account 6's cell
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code -1 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/3e19313e85bc32405f3108212ae3143e1848fddf8fad56abf8328ec49e5fff8c.html#-1 })
+SENT     account 5 moves token D, using account 6's cell
+           tx 0x8668b61b175961d8252a042edab819eb61a3bf6352631131096b6b44d38c0ca2, 1700743 cycles
+
+-- 7. Account 4 destroys the Type ID cell, then account 6 tries to help token T
+SENT     account 4 destroys the Type ID cell
+           tx 0x6b91e1468222a732c3c4760cfbef7b95caa8ddcd50c58665c8f1f6c0c32b3b99, 2639847 cycles
+SENT     account 6 deploys the version 2 binary in a plain cell
+           tx 0x089aaf179591f7fc7390ee63ccdadc4c6266ff9e23968cb3f5b7f5f26a5c2159, 1651426 cycles
+DRY RUN  account 5 moves token T, using account 6's cell
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ScriptNotFound: code_hash: Byte32(0x7aeecb26ec4464a2cc5eed37762e8c44c6cd72d3e7f9e7569b9fbc11129e5810) })
+DRY RUN  account 4 creates a new cell with the old Type ID
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Outputs[0].Type, cause: ValidationFailure: see error code -3 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/00000000000000000000000000000000000000000000000000545950455f4944.html#-3 })
+
+Every dry run behaved as expected.
+
+Week 6 typeid lab run on 2026-12-13 23:43 +07
+# devnet stopped

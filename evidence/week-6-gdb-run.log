@@ -1,0 +1,55 @@
+0x00000000000151c8 in _start ()
+Breakpoint 1 at 0x1b58e: file library/core/src/panic.rs, line 185.
+
+== run until the length check fails
+
+Breakpoint 1, core::slice::copy_from_slice_impl::len_mismatch_fail () at library/core/src/panic.rs:185
+warning: 185	library/core/src/panic.rs: No such file or directory
+#0  core::slice::copy_from_slice_impl::len_mismatch_fail () at library/core/src/panic.rs:185
+#1  0x00000000000159d4 in core::slice::copy_from_slice_impl<u8> (dest=..., src=...) at ~/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/slice/mod.rs:5598
+#2  core::slice::{impl#0}::copy_from_slice<u8> (self=..., src=...) at ~/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/slice/mod.rs:4344
+#3  sudt::collect_outputs_amount::{closure#0} (data=...) at contracts/sudt/src/main.rs:103
+
+== the two lengths that were compared
+a0             0x10	16
+a1             0x14	20
+
+== the caller: line 103, and the cell data (pointer in s2, length in s1)
+#3  sudt::collect_outputs_amount::{closure#0} (data=...) at contracts/sudt/src/main.rs:103
+103	                buf.copy_from_slice(&data);
+s1             0x14	20
+s2             0x150300	1377024
+0x150300 <_RNvCscAodDix4RhC_4sudt17__FIXED_BLOCK_HEAP+64>:	0x90	0x01	0x00	0x00	0x00	0x00	0x00	0x00
+0x150308 <_RNvCscAodDix4RhC_4sudt17__FIXED_BLOCK_HEAP+72>:	0x00	0x00	0x00	0x00	0x00	0x00	0x00	0x00
+0x150310 <_RNvCscAodDix4RhC_4sudt17__FIXED_BLOCK_HEAP+80>:	0x6d	0x65	0x6d	0x6f
+0x150310 <_RNvCscAodDix4RhC_4sudt17__FIXED_BLOCK_HEAP+80>:	109 'm'	101 'e'	109 'm'	111 'o'
+
+== run to the end
+[Inferior 1 (process 1) exited with code 0377]
+
+== what ckb-debugger printed
+Pre gather: collect vm creation
+Script log: This is a sample UDT contract!
+Script log: script args is b"\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa"
+Script log: panicked at contracts/sudt/src/main.rs:103:21:
+copy_from_slice: source slice length (20) does not match destination slice length (16)
+Run result: -1
+All cycles: 67157(65.6K)
+Pre gather: collect syscalls
+Script log: This is a sample UDT contract!
+Script log: script args is b"\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa"
+Script log: panicked at contracts/sudt/src/main.rs:103:21:
+copy_from_slice: source slice length (20) does not match destination slice length (16)
+Run result: -1
+All cycles: 67157(65.6K)
+Actual run: start
+Listening for gdb remote connection on 127.0.0.1:9999
+Accepted connection from: 127.0.0.1:43934, booting VM
+Script log: This is a sample UDT contract!
+Script log: script args is b"\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa"
+Script log: panicked at contracts/sudt/src/main.rs:103:21:
+copy_from_slice: source slice length (20) does not match destination slice length (16)
+Run result: -1
+All cycles: 55834(54.5K)
+
+Week 6 GDB run on 2026-12-14 00:24 +07

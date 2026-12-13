@@ -15,6 +15,7 @@ See the [CKBuilder Handbook](https://docs.google.com/document/d/1aFHXU1ZL1MyIbBA
 | [Week 3](reports/week-03.md) | 26 November 2026 | Create a Fungible Token (xUDT) and a DOB (Spore) |
 | [Week 4](reports/week-04.md) | 3 December 2026 | Build a Simple Lock and the CCC Playground |
 | [Week 5](reports/week-05.md) | 10 December 2026 | Writing CKB Scripts in Rust (sUDT) |
+| [Week 6](reports/week-06.md) | 17 December 2026 | Debugging, Type ID and JS VM with the sUDT script |
 
 ## Onboarding
 

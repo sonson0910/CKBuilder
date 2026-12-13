@@ -1,0 +1,152 @@
+
+== 1. Dump the week 5 transactions to files
+rustc 1.99.1 (58cf8f9c3 2026-10-13)
+ckb-debugger 1.1.1
+$ cargo test -p tests -- test_week6::dump_transactions
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.02s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+total 432
+-rw-rw-r-- 1 son son 109149 Dec 13 23:43 memo.json
+-rw-rw-r-- 1 son son 109646 Dec 13 23:43 overflow.json
+-rw-rw-r-- 1 son son 109141 Dec 13 23:43 overissue.json
+-rw-rw-r-- 1 son son 109646 Dec 13 23:43 transfer.json
+
+== 2. Replay the one that panicked: 16-byte amount plus a 4-byte memo
+$ ckb-debugger --tx-file memo.json --script input.0.type
+Script log: This is a sample UDT contract!
+Script log: script args is b"\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa"
+Script log: panicked at contracts/sudt/src/main.rs:103:21:
+copy_from_slice: source slice length (20) does not match destination slice length (16)
+Run result: -1
+All cycles: 67157(65.6K)
+
+== 3. Fix the script
+@@ -78,7 +78,8 @@
+     let udt_list = QueryIter::new(load_cell_data, Source::GroupInput)
+         .map(|data| {
+             if data.len() >= UDT_AMOUNT_LEN {
+-                buf.copy_from_slice(&data);
++                // The amount is the first 16 bytes; RFC 0025 lets more data follow it
++                buf.copy_from_slice(&data[..UDT_AMOUNT_LEN]);
+                 // u128 is 16 bytes
+                 Ok(u128::from_le_bytes(buf))
+             } else {
+@@ -86,7 +87,11 @@
+             }
+         })
+         .collect::<Result<Vec<_>, Error>>()?;
+-    Ok(udt_list.into_iter().sum::<u128>())
++    // checked_add does not depend on the overflow-checks build flag
++    udt_list
++        .into_iter()
++        .try_fold(0u128, |sum, amount| sum.checked_add(amount))
++        .ok_or(Error::AmountOverflow)
+ }
+ 
+ fn collect_outputs_amount() -> Result<u128, Error> {
+@@ -100,7 +105,8 @@
+     let udt_list = QueryIter::new(load_cell_data, Source::GroupOutput)
+         .map(|data| {
+             if data.len() >= UDT_AMOUNT_LEN {
+-                buf.copy_from_slice(&data);
++                // The amount is the first 16 bytes; RFC 0025 lets more data follow it
++                buf.copy_from_slice(&data[..UDT_AMOUNT_LEN]);
+                 // u128 is 16 bytes
+                 Ok(u128::from_le_bytes(buf))
+             } else {
+@@ -108,7 +114,11 @@
+             }
+         })
+         .collect::<Result<Vec<_>, Error>>()?;
+-    Ok(udt_list.into_iter().sum::<u128>())
++    // checked_add does not depend on the overflow-checks build flag
++    udt_list
++        .into_iter()
++        .try_fold(0u128, |sum, amount| sum.checked_add(amount))
++        .ok_or(Error::AmountOverflow)
+ }
+ 
+ /// Error code
+@@ -125,6 +135,7 @@
+     // write our custom error code below
+     AmountEncoding = 12,
+     InvalidAmount,
++    AmountOverflow,
+ }
+ 
+ impl From<SysError> for Error {
+
+== 4. Replay the same transaction with the fixed binary in place of the old one
+$ ckb-debugger --tx-file memo.json --script input.0.type --bin build/release/sudt-v2
+Script log: This is a sample UDT contract!
+Script log: script args is b"\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa\xaa"
+Run result: 0
+All cycles: 58008(56.6K)
+
+== 5. Profile a transfer: where do the cycles go?
+$ ckb-debugger --tx-file transfer.json --script input.0.type --bin build/release/sudt.debug --enable-flamegraph --flamegraph-output flame.txt
+Run result: 0
+All cycles: 48304(47.2K)
+$ python3 ./week6-profile.py ./week6/flame.txt
+   28647 cycles  59.3%  formatting debug! messages
+   13923 cycles  28.8%  everything else
+    3537 cycles   7.3%  adding the output amounts
+    2197 cycles   4.5%  adding the input amounts
+   48304 cycles in total
+
+== 6. The same checks under different build flags
+$ make build CUSTOM_RUSTFLAGS="-C debug-assertions"
+45504 bytes  build/release/sudt
+45016 bytes  build/release/sudt-v2
+[week6] sudt        transfer   accepted, 61703 cycles
+[week6] sudt        memo       rejected, error code -1
+[week6] sudt        overissue  rejected, error code 13
+[week6] sudt        overflow   rejected, error code -1
+[week6] sudt-v2     transfer   accepted, 61503 cycles
+[week6] sudt-v2     memo       accepted, 60115 cycles
+[week6] sudt-v2     overissue  rejected, error code 13
+[week6] sudt-v2     overflow   rejected, error code 14
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.03s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+$ make build CUSTOM_RUSTFLAGS=""
+26128 bytes  build/release/sudt
+25392 bytes  build/release/sudt-v2
+[week6] sudt        transfer   accepted, 22273 cycles
+[week6] sudt        memo       rejected, error code -1
+[week6] sudt        overissue  rejected, error code 13
+[week6] sudt        overflow   rejected, error code -1
+[week6] sudt-v2     transfer   accepted, 22100 cycles
+[week6] sudt-v2     memo       accepted, 20761 cycles
+[week6] sudt-v2     overissue  rejected, error code 13
+[week6] sudt-v2     overflow   rejected, error code 14
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.02s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+$ make build CUSTOM_RUSTFLAGS="-C debug-assertions -C overflow-checks=off"
+43280 bytes  build/release/sudt
+43032 bytes  build/release/sudt-v2
+[week6] sudt        transfer   accepted, 57545 cycles
+[week6] sudt        memo       rejected, error code -1
+[week6] sudt        overissue  rejected, error code 13
+[week6] sudt        overflow   accepted, 57545 cycles
+[week6] sudt-v2     transfer   accepted, 57424 cycles
+[week6] sudt-v2     memo       accepted, 56039 cycles
+[week6] sudt-v2     overissue  rejected, error code 13
+[week6] sudt-v2     overflow   rejected, error code 14
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.02s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+$ make build CUSTOM_RUSTFLAGS="-C overflow-checks=off"
+23448 bytes  build/release/sudt
+23928 bytes  build/release/sudt-v2
+[week6] sudt        transfer   accepted, 21016 cycles
+[week6] sudt        memo       rejected, error code -1
+[week6] sudt        overissue  rejected, error code 13
+[week6] sudt        overflow   accepted, 21016 cycles
+[week6] sudt-v2     transfer   accepted, 20533 cycles
+[week6] sudt-v2     memo       accepted, 19349 cycles
+[week6] sudt-v2     overissue  rejected, error code 13
+[week6] sudt-v2     overflow   rejected, error code 14
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.02s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+# debug! needs debug-assertions. Cargo.toml in the template also sets overflow-checks = true.
+
+Week 6 debug lab run on 2026-12-13 23:43 +07
