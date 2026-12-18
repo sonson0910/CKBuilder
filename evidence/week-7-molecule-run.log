@@ -1,0 +1,143 @@
+
+== 1. The schema: the role-playing game example from the Molecule docs
+$ moleculec --version
+Moleculec 0.9.2
+./week7-schemas:
+attributes.mol
+common
+roles.mol
+skills.mol
+
+./week7-schemas/common:
+basic_types.mol
+# moleculec writes one Rust module per schema file into crates/hero-schema
+   282 crates/hero-schema/src/attributes.rs
+     9 crates/hero-schema/src/lib.rs
+   928 crates/hero-schema/src/roles.rs
+  2679 crates/hero-schema/src/skills.rs
+  1164 crates/hero-schema/src/common/basic_types.rs
+  5062 total
+
+== 2. Encode heroes in JavaScript with CCC
+$ node ./week7-heroes.mjs ./week7/heroes.json
+fighter                     86 bytes  class Fighter, level 1, 0 exp, hp 120, skills [ArmorHeavy 1, WeaponSwords 2, Dodge]
+ranger                      87 bytes  class Ranger, level 1, 0 exp, hp 90, skills [WeaponBows 3, Survival 2, Dodge 1]
+mage                        77 bytes  class Mage, level 1, 0 exp, hp 60, skills [Mercantile 1, PickLocks]
+heroCodec refuses strength 150: table.attrs(Error: struct.strength(Error: Invalid attr value 150)). Encoding it without the check:
+strength 150                86 bytes  class Fighter, level 1, 0 exp, hp 120, skills [ArmorHeavy 1, WeaponSwords 2, Dodge]
+skill at level 11           69 bytes  class Fighter, level 1, 0 exp, hp 120, skills [Dodge 11]
+skill at level 0            69 bytes  class Fighter, level 1, 0 exp, hp 120, skills [Dodge 0]
+class 3                     86 bytes  class 3, level 1, 0 exp, hp 120, skills [ArmorHeavy 1, WeaponSwords 2, Dodge]
+mage with WeaponSwords      69 bytes  class Mage, level 1, 0 exp, hp 60, skills [WeaponSwords 1]
+fighter with WeaponBows     69 bytes  class Fighter, level 1, 0 exp, hp 120, skills [WeaponBows 1]
+Dodge listed twice          78 bytes  class Fighter, level 1, 0 exp, hp 120, skills [Dodge 1, Dodge 2]
+fighter v2 with a title     97 bytes  class Fighter, level 1, 0 exp, hp 120, skills [ArmorHeavy 1, WeaponSwords 2, Dodge]
+wrote 11 heroes
+
+== 3. The same bytes from Rust
+[week7] fighter encoded by CCC in JavaScript (86 bytes):
+[week7]   560000002400000025000000260000002a0000002c0000002e000000300000003800000000010000000078000a000f003c28462314191e1e1e00000010000000150000001a0000000100000001030000000206000000
+[week7] the same fighter built in Rust with the moleculec code: identical bytes
+[week7]   decoded in Rust: class 0, level 1, hp 120, 3 skills, item ids [1, 3, 6]
+[week7]   table header: full size 86, field offsets [36, 37, 38, 42, 44, 46, 48, 56]
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.00s
+
+== 4. Mint each hero with the hero script
+fn check_hero(data: &[u8], compatible: bool) -> Result<Summary, Error> {
+    HeroReader::verify(data, compatible).map_err(|_| Error::InvalidHero)?;
+    // verify() has checked every header and offset, so reading fields is safe now.
+    let hero = HeroReader::new_unchecked(data);
+    let class = hero.class().as_slice()[0];
+    if class > MAGE {
+        return Err(Error::BadClass);
+    }
+    if hero.attrs().as_slice().iter().any(|&v| v > 100) {
+        return Err(Error::AttrTooHigh);
+    }
+    let mut seen = 0u32;
+    for skill in hero.skills().iter() {
+        let id = skill.item_id();
+        // Every Skill variant is option(SkillLevel): after the 4-byte item id there is
+        // nothing (not learned yet) or one byte (the level).
+        if let Some(&level) = skill.as_slice().get(4) {
+            if !(1..=10).contains(&level) {
+                return Err(Error::BadSkillLevel);
+            }
+        }
+        let allowed = match id {
+            ARMOR_HEAVY | ARMOR_SHIELDS => class == FIGHTER,
+            WEAPON_BOWS => class == RANGER,
+            WEAPON_SWORDS => class != MAGE,
+            _ => true,
+        };
+        if !allowed {
+            return Err(Error::SkillNotAllowed);
+        }
+        if seen & (1 << id) != 0 {
+            return Err(Error::DuplicateSkill);
+        }
+        seen |= 1 << id;
+    }
+    Ok(Summary {
+        class,
+        level: hero.level().as_slice()[0],
+        experiences: u32::from_le_bytes(hero.experiences().as_slice().try_into().unwrap()),
+    })
+}
+[week7] each fixture minted as one new Hero cell, strict mode
+[week7]   fighter                            accepted, 33363 cycles
+[week7]   ranger                             accepted, 33389 cycles
+[week7]   mage                               accepted, 32777 cycles
+[week7]   strength 150                       rejected, error code 12
+[week7]   skill at level 11                  rejected, error code 13
+[week7]   skill at level 0                   rejected, error code 13
+[week7]   class 3                            rejected, error code 11
+[week7]   mage with WeaponSwords             rejected, error code 14
+[week7]   fighter with WeaponBows            rejected, error code 14
+[week7]   Dodge listed twice                 rejected, error code 15
+[week7]   fighter v2 with a title            rejected, error code 10
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.02s
+
+== 5. Damaged bytes
+[week7] the fighter's bytes, damaged by hand
+[week7]   molecule verify(): TotalSizeNotMatch("HeroReader", 87, 86)
+[week7]   full size says one byte more       rejected, error code 10
+[week7]   molecule verify(): TotalSizeNotMatch("HeroReader", 86, 85)
+[week7]   last byte cut off                  rejected, error code 10
+[week7]   molecule verify(): TotalSizeNotMatch("HeroReader", 86, 87)
+[week7]   one extra byte at the end          rejected, error code 10
+[week7]   molecule verify(): UnknownItem("SkillReader", 10, 10)
+[week7]   first skill has union item id 10   rejected, error code 10
+[week7]   molecule verify(): OffsetsNotMatch("HeroReader")
+[week7]   two field offsets swapped          rejected, error code 10
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.02s
+
+== 6. Level up and other changes to a hero
+[week7] spend a fighter at level 3 with 500 experiences, create the new state
+[week7]   level up to 4, 900 experiences     accepted, 48697 cycles
+[week7]   same level, more experiences       accepted, 48697 cycles
+[week7]   burn the hero                      accepted, 24073 cycles
+[week7]   level down to 2                    rejected, error code 18
+[week7]   experiences down to 100            rejected, error code 19
+[week7]   fighter turns into a ranger        rejected, error code 14
+[week7]   one hero becomes two               rejected, error code 16
+[week7]   same, after dropping ArmorHeavy    rejected, error code 17
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.03s
+
+== 7. Data from a newer schema: strict and compatible reading
+[week7] the same data under args 0x00 (strict) and 0x01 (compatible)
+[week7]   fighter strict                     accepted, 33363 cycles
+[week7]   fighter compatible                 accepted, 33359 cycles
+[week7]   fighter v2 with a title strict     rejected, error code 10
+[week7]   fighter v2 with a title compatible accepted, 34136 cycles
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.01s
+
+== 8. Cycles by number of skills
+[week7] cycles to mint one hero, by number of skills
+[week7]    0 skills,   60 bytes: accepted, 26048 cycles
+[week7]    1 skills,   69 bytes: accepted, 32209 cycles
+[week7]    3 skills,   87 bytes: accepted, 33382 cycles
+[week7]    9 skills,  141 bytes: accepted, 41741 cycles
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.01s
+
+Week 7 molecule lab run on 2026-12-18 11:45 +07

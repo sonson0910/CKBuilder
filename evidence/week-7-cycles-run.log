@@ -1,0 +1,73 @@
+
+== 1. cycle-probe: 8 instructions in a loop, as written in the script
+rustc 1.99.1 (58cf8f9c3 2026-10-13)
+ckb-debugger 1.1.1
+macro_rules! eight {
+    ($n:expr, $op:literal, $($reg:tt)*) => {{
+        let mut n: u64 = $n;
+        if n > 0 {
+            unsafe {
+                asm!(
+                    "2:",
+                    $op, $op, $op, $op, $op, $op, $op, $op,
+                    "addi {n}, {n}, -1",
+                    "bnez {n}, 2b",
+                    n = inout(reg) n,
+                    $($reg)*
+                    options(nostack),
+                );
+            }
+        }
+        let _ = n;
+    }};
+}
+
+== 2. What one pass of each loop costs
+$ cargo test -p tests -- test_week7::instruction_cycles
+[week7] one pass = 8 instructions + addi (1) + bnez (3); measured as (n=2000 - n=1000) / 1000
+[week7]   add   table  1 cycles -> expected  12 per pass, measured 12
+[week7]   mul   table  5 cycles -> expected  44 per pass, measured 44
+[week7]   divu  table 32 cycles -> expected 260 per pass, measured 260
+[week7]   ld    table  2 cycles -> expected  20 per pass, measured 20
+[week7]   lbu   table  3 cycles -> expected  28 per pass, measured 28
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.02s
+
+== 3. What a load_cell_data syscall costs, by size of the cell data
+$ cargo test -p tests -- test_week7::syscall_cycles
+[week7] load_cell_data into a 64 KiB buffer; per call = (11 calls - 1 call) / 10
+[week7]   data      0 bytes:    508 cycles per call, 500 + 0 / 4 = 500
+[week7]   data   1024 bytes:    764 cycles per call, 500 + 1024 / 4 = 756
+[week7]   data   4096 bytes:   1532 cycles per call, 500 + 4096 / 4 = 1524
+[week7]   data  32768 bytes:   8700 cycles per call, 500 + 32768 / 4 = 8692
+[week7]   data  65536 bytes:  16892 cycles per call, 500 + 65536 / 4 = 16884
+[week7]   data 100000 bytes:  16892 cycles per call, 500 + 65536 / 4 = 16884
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.04s
+
+== 4. What a bigger binary costs to load
+37560 bytes  build/release/cycle-probe
+447168 bytes  build/release/cycle-probe-big
+$ cargo test -p tests -- test_week7::binary_size_cycles
+[week7] op 0 does nothing, so this is loading and starting the script
+[week7]   cycle-probe       37560 bytes:   13286 cycles
+[week7]   cycle-probe-big  447168 bytes:  115695 cycles
+[week7]   409608 more bytes cost 102409 more cycles, 0.250 cycles per byte
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.01s
+
+== 5. The cycle limit
+$ cargo test -p tests -- test_week7::cycle_limit
+[week7] verify_tx(tx, max_cycles) with the mainnet block limit, 3500000000 cycles
+[week7]   divu loop, n = 300000  accepted, 78013294 cycles, 0.0 s
+[week7]   endless loop           rejected: ExceededMaximumCycles: expect cycles <= 3500000000, 4.8 s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 4.77s
+
+== 6. The endless loop in ckb-debugger, with the default limit and a lower one
+[week7] wrote endless.json
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.00s
+# ckb-debugger's default --max-cycles is 3,500,000,000, the mainnet block limit
+$ ckb-debugger --tx-file endless.json --script output.0.type
+Run result: cycles error: max cycles exceeded
+# stopped after 4 s
+$ ckb-debugger --tx-file endless.json --script output.0.type --max-cycles 1000000
+Run result: cycles error: max cycles exceeded
+
+Week 7 cycles lab run on 2026-12-18 11:45 +07

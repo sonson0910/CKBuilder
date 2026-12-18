@@ -1,0 +1,46 @@
+
+== Starting the OffCKB devnet
+
+== cycle-probe and hero on the devnet
+-- 1. Deploy cycle-probe and hero
+SENT     account 4 deploys both binaries
+           tx 0xc7b4aad852dbebdb5eadb3a53642389c4db43c2e9c45fd12ad5055b70f9f412a, 1634465 cycles
+
+-- 2. How many cycles one transaction may use
+           devnet ckb.toml: max_tx_verify_cycles = 70,000,000; chain spec: max_block_cycles = 10,000,000,000
+SENT     a cell whose type script runs the divu loop 200,000 times
+           tx 0xfa70e64eedff1f83bc31ef634b117504e92e015f036d9a19456c89e2bea20f2f, 53649292 cycles
+SENT     the same with 300,000 passes, above max_tx_verify_cycles
+           tx 0x75ee6ab6f13ed865a50ea7f8f6245011e9a776bcf9170c3750db9a6c04c8bfa9, 79641134 cycles
+DRY RUN  the same with 40,000,000 passes, above max_block_cycles
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Outputs[0].Type, cause: ExceededMaximumCycles: expect cycles <= 9998376245 })
+           the node answered after 1.2 s
+
+-- 3. Mint a fighter for account 5
+SENT     account 5 mints a fighter
+           tx 0x2af4a47b8f5f556e09ce6634a4259265e6e675114cd431a27ae903d6b78695b4, 1692737 cycles
+           on chain: 86 bytes, 181 CKB
+           decoded:  class Fighter, level 1, 0 exp, hp 120, skills [ArmorHeavy 1, WeaponSwords 2, Dodge]
+
+-- 4. Level the fighter up
+SENT     level 2, 300 exp, ArmorHeavy 2 and Dodge learned
+           tx 0x1fd84c54b1bbf7932ccdfb17302283e81d9382a7177179b2f24a2526c6c60437, 1688887 cycles
+           on chain: 87 bytes, 182 CKB
+           decoded:  class Fighter, level 2, 300 exp, hp 120, skills [ArmorHeavy 2, WeaponSwords 2, Dodge 1]
+
+-- 5. Changes the script refuses
+DRY RUN  back to level 1
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code 18 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/7b2e0ec031c3484dfcf33d66c289a06527d3f200576582cb8d762fcc
+DRY RUN  experiences from 300 to 0
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code 19 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/7b2e0ec031c3484dfcf33d66c289a06527d3f200576582cb8d762fcc
+DRY RUN  learn WeaponBows as a fighter
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code 14 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/7b2e0ec031c3484dfcf33d66c289a06527d3f200576582cb8d762fcc
+DRY RUN  strength 150, written without the codec's check
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code 12 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/7b2e0ec031c3484dfcf33d66c289a06527d3f200576582cb8d762fcc
+DRY RUN  data in the newer schema with a title field
+           rejected: Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code 10 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/7b2e0ec031c3484dfcf33d66c289a06527d3f200576582cb8d762fcc
+
+Every dry run behaved as expected.
+
+Week 7 devnet lab run on 2026-12-18 11:47 +07
+# devnet stopped
