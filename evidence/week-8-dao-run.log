@@ -1,0 +1,57 @@
+
+== A private copy of the devnet
+$ diff of the config against the OffCKB devnet
+< listen_addresses = ["/ip4/0.0.0.0/tcp/8115"]
+> listen_addresses = ["/ip4/0.0.0.0/tcp/28115"]
+< listen_address = "127.0.0.1:8114"
+> listen_address = "127.0.0.1:28114"
+< modules = ["Net", "Pool", "Miner", "Chain", "Stats", "Subscription", "Experiment", "Debug", "Indexer", "Terminal"]
+> modules = ["Net", "Pool", "Miner", "Chain", "Stats", "Subscription", "Experiment", "Debug", "Indexer", "Terminal", "IntegrationTest"]
+< tcp_listen_address = "127.0.0.1:18114"
+> tcp_listen_address = "127.0.0.1:28124"
+ckb 0.208.0 (585395c 2026-07-14)
+
+== Nervos DAO: deposit, withdraw and claim
+account 6 has 42000000 CKB
+
+-- 1. Deposit 1,000 CKB
+SENT     deposit 1,000 CKB in a cell with the DAO type script and 8 zero bytes of data
+           tx 0x6338f92e4a592387929914fc5cad10a3cbaf1ce045084cdbf38cfad1081bd640, 1667704 cycles, block 4, epoch 0 4/1000
+           occupied 102 CKB, so 898 CKB earns compensation
+           dao field of the deposit block: C 9242563038.5342466 CKB, AR 10000002655969382, S 1729.23440394 CKB, U 5042448589 CKB
+
+-- 2. Withdraw, phase 1, five epochs later
+           made 5 epochs in 2 s, now at block 8208
+DRY RUN  data holds a wrong deposit block number
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code -20 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/82d76d1b75fe2fd9a27dfbaa65a039221a38
+DRY RUN  withdrawing cell has 1 CKB less than the deposit
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code -20 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/82d76d1b75fe2fd9a27dfbaa65a039221a38
+SENT     phase 1: the same capacity, data = deposit block number
+           tx 0xdfc603cfeeb80932510fa8853ba8e69b88dbbe3b92bca0f57670dd5842025aec, 1643285 cycles, block 8212, epoch 5 12/1800
+           dao field of the withdraw block: C 9255226198.35159821 CKB, AR 10003322369375527, S 1397839.47212086 CKB, U 5042948850 CKB
+
+-- 3. Compensation, three ways
+           free capacity x AR(withdraw) / AR(deposit) - free capacity: 29811018 shannons
+           ccc.calcDaoProfit:                                       29811018 shannons
+           RPC calculate_dao_maximum_withdraw minus the deposit:    29811018 shannons
+           deposited in epoch 0 4/1000, withdrew in 5 12/1800, can claim from 180 4/1000
+
+-- 4. Claim, phase 2
+DRY RUN  claim at once, in the same epoch as phase 1
+           rejected: TransactionFailedToVerify: Verification failed Transaction(Immature(Inputs[0]): the transaction is immature because of the since requirement)
+           made 176 epochs in 119 s, now at block 325012, epoch 181 12/1800
+DRY RUN  since is one epoch too early (179 4/1000)
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code -17 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/82d76d1b75fe2fd9a27dfbaa65a039221a38
+DRY RUN  witness points at the withdraw header instead of the deposit header
+           rejected: PoolRejectedMalformedTransaction: Malformed InvalidOutPoint transaction
+DRY RUN  take 1 CKB more than the compensation
+           rejected: PoolRejectedMalformedTransaction: Malformed Overflow transaction
+SENT     phase 2: since = claim epoch, header_deps = deposit and withdraw blocks
+           tx 0x20b923bdf55109804f2eea79573f616812120db4cec1e523f06f0443df6d53fa, 1669728 cycles, block 325016, epoch 181 16/1800
+           received 1000.2981055 CKB: 1000 CKB deposit + 0.29811018 CKB compensation - 0.00000468 CKB fee
+
+Every check behaved as expected.
+# chain data on disk: 879M
+
+Week 8 dao lab run on 2026-12-23 10:37 +07
+# private devnet stopped, chain data deleted

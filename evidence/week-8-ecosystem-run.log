@@ -1,0 +1,64 @@
+
+== A private copy of the devnet
+$ diff of the config against the OffCKB devnet
+< listen_addresses = ["/ip4/0.0.0.0/tcp/8115"]
+> listen_addresses = ["/ip4/0.0.0.0/tcp/28115"]
+< listen_address = "127.0.0.1:8114"
+> listen_address = "127.0.0.1:28114"
+< modules = ["Net", "Pool", "Miner", "Chain", "Stats", "Subscription", "Experiment", "Debug", "Indexer", "Terminal"]
+> modules = ["Net", "Pool", "Miner", "Chain", "Stats", "Subscription", "Experiment", "Debug", "Indexer", "Terminal", "IntegrationTest"]
+< tcp_listen_address = "127.0.0.1:18114"
+> tcp_listen_address = "127.0.0.1:28124"
+ckb 0.208.0 (585395c 2026-07-14)
+
+== Ecosystem scripts: anyone-can-pay, 2-of-3 multisig, multisig with since
+-- 1. anyone-can-pay
+           lock args 0x683188bb29502ba6e702b7c650cc80707c3f8b4b08 (account 6's key hash + 08: at least 1 CKB per payment)
+SENT     account 6 opens an anyone-can-pay cell with 100 CKB
+           tx 0x707f02f394653f4a8f90fc952823cd1963d7df07baf3f6f8067dca7c91fccdf8, 1644688 cycles, block 4
+DRY RUN  account 7 adds 0.5 CKB, below the 1 CKB minimum
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code -42 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/e09352af0066f3162287763ce4ddba9af6bf
+DRY RUN  account 7 takes 1 CKB out
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code -42 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/e09352af0066f3162287763ce4ddba9af6bf
+DRY RUN  account 7 pays enough but turns the cell into two
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code -46 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/e09352af0066f3162287763ce4ddba9af6bf
+DRY RUN  account 7 spends the cell and leaves no anyone-can-pay output
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code -44 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/e09352af0066f3162287763ce4ddba9af6bf
+SENT     account 7 adds 5 CKB with no signature from account 6
+           tx 0x5e46f837dfd73560e7cedf16313bcb86599e5bd2b8a6c9356ebc18e806300dd8, 1679015 cycles, block 8
+           anyone-can-pay cell now holds 105 CKB
+DRY RUN  account 6 signs, but the secp256k1 data cell is not a cell dep
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code -101 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/e09352af0066f3162287763ce4ddba9af6b
+DRY RUN  account 7 signs a withdrawal from account 6's cell
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code -31 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/e09352af0066f3162287763ce4ddba9af6bf
+SENT     account 6 signs and takes everything out
+           tx 0xf5116e12a9d041f952cc5934fe1725ba178e150c3cd4bc0f55d303daf4ce3153, 1616126 cycles, block 12
+
+-- 2. 2-of-3 multisig
+           multisig script: S=0 R=0 M=2 N=3 + 3 key hashes; lock args = blake160 of it = 0x8286fb0283573465fa09b387b11a77245fc9d248
+SENT     account 6 sends 300 CKB to the 2-of-3 lock
+           tx 0x935b29a91695639195a31d927cb6d63ca6f35482def28fc67a120cf2f76140ed, 1645614 cycles, block 16
+DRY RUN  only account 6 signs
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code -11 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/5c5069eb0857efc65e1bca0c07df34c31663
+           witness lock: 194 bytes = 4 + 3 x 20 key hashes + 2 x 65 signatures
+SENT     accounts 6 and 8 sign; account 7 receives 300 CKB minus the fee
+           tx 0x84454cbdf684ff4bebf3e0f6400f1992bf94d0f57e617b01f1fe7cd2f0acb14c, 2999694 cycles, block 20
+
+-- 3. The same 2-of-3 lock with a since value in its args
+           lock args 0x8286fb0283573465fa09b387b11a77245fc9d2483200000000000000: 20-byte hash + 8-byte since (absolute block 50)
+SENT     account 6 sends 200 CKB to the time-locked 2-of-3 lock
+           tx 0x69aff9637fd3be82daa41b889bc374753d070049acab2a07834dd2f883623c4c, 1618779 cycles, block 24
+DRY RUN  accounts 6 and 8 sign but the input since is 0
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code -24 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/5c5069eb0857efc65e1bca0c07df34c31663
+DRY RUN  input since = block 50 while the tip is block 24
+           rejected: TransactionFailedToVerify: Verification failed Transaction(Immature(Inputs[0]): the transaction is immature because of the since requirement)
+           made 26 blocks; tip is block 50
+SENT     the same two signatures and since once the block is reached
+           tx 0x509266fc42b77173b2dc17511082f74c98a6fcc72dea5c0a3133e296c32757c4, 3003081 cycles, block 54
+
+account 7 now has 42000494.99979446 CKB
+
+Every check behaved as expected.
+
+Week 8 ecosystem lab run on 2026-12-23 10:34 +07
+# private devnet stopped, chain data deleted

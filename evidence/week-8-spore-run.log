@@ -1,0 +1,79 @@
+
+== The DOB/0 decoder and a runner for it
+./week8/decoders/dob0.bin: ELF 64-bit LSB executable, UCB RISC-V, RVC, soft-float ABI, version 1 (SYSV), statically linked, stripped
+$ cargo build --release (ckb-vm 0.24.15 with the asm feature)
+
+== A private copy of the devnet
+$ diff of the config against the OffCKB devnet
+< listen_addresses = ["/ip4/0.0.0.0/tcp/8115"]
+> listen_addresses = ["/ip4/0.0.0.0/tcp/28115"]
+< listen_address = "127.0.0.1:8114"
+> listen_address = "127.0.0.1:28114"
+< modules = ["Net", "Pool", "Miner", "Chain", "Stats", "Subscription", "Experiment", "Debug", "Indexer", "Terminal"]
+> modules = ["Net", "Pool", "Miner", "Chain", "Stats", "Subscription", "Experiment", "Debug", "Indexer", "Terminal", "IntegrationTest"]
+< tcp_listen_address = "127.0.0.1:18114"
+> tcp_listen_address = "127.0.0.1:28124"
+ckb 0.208.0 (585395c 2026-07-14)
+
+== Spore: a DOB/0 cluster, mint, decode, transfer, melt
+account 6 (cluster owner) has 42000000 CKB
+account 7 (second user) has 42000000 CKB
+
+-- 1. A DOB/0 cluster
+           decoder dob0.bin: 70288 bytes, ckb blake2b 0x13cac78ad8482202f18f9df4ea707611c35f994375fa03ae79121312dda9925c
+           cluster description (319 bytes): {"description":"CKBuilder week 8 heroes","dob":{"ver":0,"decoder":{"type":"code_hash","hash":"0x13cac78ad8482202f18f9df4ea707611c35f994375fa03ae79121312dda9925c"},"pattern":[["Class","String",0,1,"options",["Warrior","Mage","Rogue","Healer"]],["Level","Number",1,1,"range",[1,100]],["Power","Number",2,2,"rawNumber"]]}}
+DRY RUN  a cluster with an empty name
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Outputs[0].Type, cause: ValidationFailure: see error code 52 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/7366a61534fa7c7e6225ecc0d828ea3b5366
+SENT     create the cluster; its type args are a Type ID, so the cluster id is unique
+           tx 0x0a7b6241ef53ae6f119a74dfb04160fb4f024c786d9de656f46a53c188fe12de, 1774144 cycles, block 4
+           cluster id 0x6f08686926f44ba6738652b3068edfd1752770aee8e26c2c7043cae6940fa3c1
+           cluster cell: 482 CKB, 356 bytes of data
+
+-- 2. Mint a DOB in the cluster and decode it
+           spore content: "024b0539"
+DRY RUN  mint into the cluster without the cluster cell as a cell dep
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Outputs[0].Type, cause: ValidationFailure: see error code 6 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/7e8bf78a62232caa2f5d47e691e8db1a90d05
+DRY RUN  account 7 mints into account 6's cluster
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Outputs[1].Type, cause: ValidationFailure: see error code 7 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/7e8bf78a62232caa2f5d47e691e8db1a90d05
+SENT     account 6 mints spore #1 with the cluster cell as a cell dep and a cell of its own lock spent and recreated
+           tx 0x545e7314dfa1c09977b3a33e0fd99455c406885e0e527ea6518a167cc6220dcc, 1813725 cycles, block 8
+           spore id 0xb5da9f0028ccce28a5192974214eb8699b3fefb6f4a70124297e058679951010
+           spore cell: 201 CKB, 75 bytes of data
+           cluster on chain names decoder 0x13cac78ad8482202f18f9df4ea707611c35f994375fa03ae79121312dda9925c; the file matches: true
+           decoder: exit code: 0
+           decoder: cycles: 67945
+           decoder: output: [{"name":"Class","traits":[{"String":"Rogue"}]},{"name":"Level","traits":[{"Number":76}]},{"name":"Power","traits":[{"Number":14597}]}]
+           same decoder with the instruction set scripts get on chain (no A extension):
+           decoder: vm error: InvalidInstruction { pc: 101488, instruction: 1155966895 }
+           the same DNA cut to 2 bytes:
+           decoder: exit code: 14
+           decoder: cycles: 53947
+
+-- 3. Transfer and immutability
+SENT     account 6 transfers spore #1 to account 7
+           tx 0xee53ec7655f4b43c3a38898f2aafe8298799f2760c58d4a9b69c0082c2301d3a, 1750967 cycles, block 12
+DRY RUN  account 7 rewrites the DNA while it moves the spore
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code 61 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/7e8bf78a62232caa2f5d47e691e8db1a90d05
+DRY RUN  account 6 takes spore #1 back without account 7's signature
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code -2 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-type-hash/9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88
+
+-- 4. Spore ids and immortal spores
+DRY RUN  a new spore whose id copies spore #1 instead of the Type ID of its first input
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Outputs[0].Type, cause: ValidationFailure: see error code 63 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/7e8bf78a62232caa2f5d47e691e8db1a90d0
+DRY RUN  a spore with empty content
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Outputs[0].Type, cause: ValidationFailure: see error code 66 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/7e8bf78a62232caa2f5d47e691e8db1a90d0
+SENT     account 6 mints spore #2 with content type text/plain;immortal=true
+           tx 0xabb91ae6868173570dfef189447b8ba6175d63ceb0aa28a76bf660a077c696bf, 1774475 cycles, block 16
+DRY RUN  account 6 melts the immortal spore #2
+           rejected: TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Type, cause: ValidationFailure: see error code 65 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/7e8bf78a62232caa2f5d47e691e8db1a90d05
+
+-- 5. Melt spore #1 to get its CKB back
+SENT     account 7 melts spore #1
+           tx 0xf69aa323fb4e3e75c22fb90637c9b3769e3022a41f131f0fb4591446a7f2ed11, 1728514 cycles, block 20
+           account 7: 42000000 CKB -> 42000200.99999355 CKB (+200.99999355 CKB; the spore cell held 201 CKB)
+           spore #1 cell still live: false; cluster cell still live: true
+
+Every check behaved as expected.
+
+Week 8 spore lab run on 2026-12-23 10:37 +07
+# private devnet stopped, chain data deleted
